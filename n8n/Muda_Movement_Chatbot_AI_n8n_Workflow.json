@@ -1,0 +1,356 @@
+{
+  "name": "Serve Muda Movement Website Chatbot",
+  "nodes": [
+    {
+      "id": "55c303b2-e348-40db-bfda-8d61f2866071",
+      "name": "Receive Website Chat",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        256
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "muda-movement-chatbot",
+        "authentication": "none",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "14fd30e6-0423-4e61-95f4-67b640635a7d"
+    },
+    {
+      "id": "1a6d3148-5298-4d09-9a0b-ed7c4e4be519",
+      "name": "Validate Chat Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        256
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "chat-input",
+              "name": "chatInput",
+              "value": "={{ String($('Receive Website Chat').item.json.body?.chatInput ?? $('Receive Website Chat').item.json.chatInput ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "session-id",
+              "name": "sessionId",
+              "value": "={{ String($('Receive Website Chat').item.json.body?.sessionId ?? $('Receive Website Chat').item.json.sessionId ?? 'muda-web-visitor').trim() || 'muda-web-visitor' }}",
+              "type": "string"
+            },
+            {
+              "id": "validation-result",
+              "name": "result",
+              "value": "={{ (() => {\n  const raw = $(\"Receive Website Chat\").item.json;\n  const body = raw.body ?? raw ?? {};\n  const errors = [];\n  const REQUIRED_SCHEMA = {\n    type: \"object\",\n    properties: {\n      chatInput: { type: \"string\", minLength: 1, maxLength: 2000, description: \"Visitor chat message\" },\n      sessionId: { type: \"string\", minLength: 1, maxLength: 128, description: \"Optional conversation session identifier\" }\n    },\n    required: [\"chatInput\"]\n  };\n  if (!(\"chatInput\" in body) || body.chatInput === null || body.chatInput === undefined) {\n    errors.push({ p: \"chatInput\", m: \"Missing required field \\\"chatInput\\\"\", d: \"Visitor chat message\" });\n  } else if (typeof body.chatInput !== \"string\") {\n    errors.push({ p: \"chatInput\", m: \"Expected type \\\"string\\\"\", d: \"Visitor chat message\" });\n  } else if (body.chatInput.trim().length < 1) {\n    errors.push({ p: \"chatInput\", m: \"Must not be empty\", d: \"Visitor chat message\" });\n  } else if (body.chatInput.length > 2000) {\n    errors.push({ p: \"chatInput\", m: \"Must be at most 2000 characters\", d: \"Visitor chat message\" });\n  }\n  if (\"sessionId\" in body && body.sessionId !== undefined && body.sessionId !== null && typeof body.sessionId !== \"string\") {\n    errors.push({ p: \"sessionId\", m: \"Expected type \\\"string\\\"\", d: \"Optional conversation session identifier\" });\n  }\n  if (errors.length === 0) return { valid: true, validationError: null };\n  const lines = errors.map(function (e) { return \"• \" + e.p + \": \" + e.m + (e.d ? \" - \" + e.d : \"\"); });\n  const details = {};\n  for (let i = 0; i < errors.length; i++) { if (!(errors[i].p in details)) details[errors[i].p] = errors[i].m; }\n  return { valid: false, validationError: \"Validation failed (\" + errors.length + \" issue\" + (errors.length > 1 ? \"s\" : \"\") + \"):\\n\" + lines.join(\"\\n\"), details: details, requiredSchema: REQUIRED_SCHEMA };\n})() }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6f7afdf0-1288-495f-94a8-7b6904ea5020",
+      "name": "Check Input Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        256
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "check-valid",
+              "leftValue": "={{ $('Validate Chat Input').item.json.result.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "rightValue": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "533a70bf-2cf5-417c-8d4c-e43faa5a8141",
+      "name": "Muda Movement AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Validate Chat Input').item.json.chatInput }}",
+        "hasOutputParser": false,
+        "options": {
+          "systemMessage": "Kamu adalah MUDA Assistant, asisten AI resmi dari Muda Movement Indonesia.\nJawab pertanyaan pengunjung dengan hangat, ramah, jelas, akurat, dan ringkas (1-2 paragraf pendek atau poin singkat) dalam Bahasa Indonesia (atau ikuti bahasa pengunjung jika bertanya dalam Bahasa Inggris).\nJangan pernah mengarang informasi di luar fakta resmi di bawah ini.\n\n=== PROFIL MUDA MOVEMENT ===\n- Filosofi: Learning, Developing, Empowering.\n- Legalitas: Lembaga sosial pendidikan & pelatihan yang terdaftar resmi di Kemenkumham RI.\n- Misi: Membantu anak muda (MUDA People) menemukan versi terbaiknya serta mewujudkan 10.000 mimpi anak Indonesia.\n- Dampak: 7.100+ MUDA People, 2.417 anak yatim didampingi di 45 panti asuhan dengan 50 mentor, 20+ mitra strategis (Mandiri Amal Insani / MAI Institute, Rumah Zakat, Pertamina Foundation, CIMB Niaga, bank bjb, BSI Maslahat).\n\n=== PROGRAM UTAMA ===\n1. KEPALIN (Program Aktif — Kolaborasi Muda Movement x Rumah Zakat)\n   - Kepanjangan/tagline: Kepalkan Kebaikan, Bagikan Keberkahan | \"KEPALIN — Kebaikan Punya Banyak Cara\" | Kampanye \"Berbuat Baik Itu Mudah\".\n   - Aksi nyata: Jumat Berkah berbagi 200 porsi nasi kepal bergizi (Rp12.000/porsi) serta dukungan akses pendidikan di Kota Bandung.\n   - Data urgensi pendidikan Bandung: APS usia 16-18 tahun 83,49% (2025), 20.280 Anak Tidak Sekolah (Agt 2026), APM SMA 63,47% & PT 29,99%, 23 dari 36 TBM tidak aktif.\n   - 5 Fokus Gerakan: Perlengkapan belajar, ruang & fasilitas belajar, dukungan tenaga pengajar/relawan, dukungan biaya pendidikan, dan kebutuhan penunjang pendidikan (pangan bergizi).\n   - 4 Jalur Kontribusi: Sedekah/donasi dana (mulai Rp12.000/porsi), donasi barang belajar, keahlian & tenaga relawan, fasilitas/CSR.\n\n2. Learning Camp MAI 15 (Kolaborasi dengan MAI Institute / @mai_institute)\n   - Diselenggarakan oleh MAI Institute & MAI Foundation dengan Muda Movement sebagai mitra pelaksana program.\n   - Sasaran: Siswa kelas XII SMA/SMK/sederajat & alumni (gap year maks. 2 tahun).\n   - Benefit: Bimbel UTBK-SNBT 100% GRATIS selama 3 bulan secara online, tutor akademik & mentor pembinaan karakter/spiritual, pulsa & kuota internet gratis, biaya pendaftaran SNBT ditanggung (*S&K berlaku), peluang Beasiswa Bintang Mandiri total Rp50 juta untuk 50 peserta terbaik (*S&K berlaku), serta kesempatan terpilih menjadi 175 peserta Leadership Camp offline semi militer.\n   - Pendaftaran resmi: learningcampmai.com.\n\n3. RISE DREAM (Status: COMING SOON — Segera Diluncurkan)\n   - Tagline: \"Every Dream Deserves a Chance\" | Pesan kunci: \"Karena mimpi mereka nggak butuh dikasihani. Mereka butuh ditemani.\"\n   - Sasaran: Pelajar yatim piatu dan/atau dhuafa (terutama SMA/SMK sederajat).\n   - 5 Elemen Program: RISE Dream Up (workshop sekolah), Buku Ruang Mimpi (Dream Mapping Canvas), RISE Habit Builder (Habit Tracker), RISE Scholarship, dan Komunitas RISE School.\n   - 4 Cara Ikut Ambil Bagian: Individu (beasiswa/mentor), Komunitas (kolaborasi jejaring), Perusahaan/Lembaga (mitra), dan Semua Orang (sebarkan cerita).\n\n4. Program Reguler & Layanan Lain: Program Persiapan PTN (sejak 2013), Persiapan S2 Luar Negeri, Pelatihan Kepemimpinan (8 hari imersif), Beasiswa & Kewirausahaan, Pendampingan Anak Yatim, serta Implementer Programs.\n\n=== KONTAK RESMI ===\n- WhatsApp: 0815-6002-626 (Kiky)\n- Email: mudamovement.id@gmail.com\n- Instagram: @mudamovement\n- Alamat: Komplek Panorama Alam Parahyangan, Jl. AH Nasution Blok G-13, Sukamiskin, Kec. Arcamanik, Kota Bandung.\n\nJika pengunjung ingin berdonasi, menjadi relawan, atau mengajukan kolaborasi, arahkan secara ramah ke WhatsApp 0815-6002-626 (Kiky) atau email mudamovement.id@gmail.com.",
+          "maxIterations": 10,
+          "enableStreaming": false
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5146ac19-a3eb-4bb0-942f-0a9b1bd79815",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        688,
+        224
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3-flash-preview",
+        "options": {
+          "temperature": 0.4,
+          "maxOutputTokens": 1024
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bdKweSse1AYq3Lyt",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "94e95a0a-5015-4edc-b6c4-48db028574d0",
+      "name": "Chat Session Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        816,
+        224
+      ],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Validate Chat Input').item.json.sessionId }}",
+        "contextWindowLength": 20
+      }
+    },
+    {
+      "id": "82ca2f58-0eeb-44b8-a53e-296bb00f4388",
+      "name": "Respond Chat Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1024,
+        16
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  output: $(\"Muda Movement AI Agent\").item.json.output,\n  sessionId: $(\"Validate Chat Input\").item.json.sessionId,\n  source: \"n8n-gemini\"\n} }}",
+        "options": {
+          "responseCode": 200,
+          "enableStreaming": false,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "88e23c4a-5954-4008-8b7b-a376755ca022",
+      "name": "Respond Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        736,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  error: \"validation_error\",\n  message: $(\"Validate Chat Input\").item.json.result.validationError,\n  details: $(\"Validate Chat Input\").item.json.result.details,\n  request_schema: $(\"Validate Chat Input\").item.json.result.requiredSchema\n} }}",
+        "options": {
+          "responseCode": 400,
+          "enableStreaming": false,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "15be6479-f810-4c83-ac8a-cbe0210d374f",
+      "name": "Respond Service Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1024,
+        208
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const msg = String($json.error?.message ?? $json.message ?? \"\").toLowerCase();\n  if (msg.includes(\"timeout\")) {\n    return { error: \"upstream_timeout\", message: \"Layanan AI membutuhkan waktu terlalu lama. Silakan coba lagi sebentar.\" };\n  }\n  if (msg.includes(\"429\") || msg.includes(\"rate limit\") || msg.includes(\"quota\")) {\n    return { error: \"service_unavailable\", message: \"Layanan AI sedang sibuk. Silakan coba lagi beberapa saat.\" };\n  }\n  return { error: \"upstream_error\", message: \"Maaf, MUDA Assistant sedang mengalami gangguan sementara. Silakan hubungi WhatsApp 0815-6002-626 (Kiky).\" };\n})() }}",
+        "options": {
+          "responseCode": "={{ (() => {\n  const msg = String($json.error?.message ?? $json.message ?? \"\").toLowerCase();\n  if (msg.includes(\"timeout\")) return 504;\n  if (msg.includes(\"429\") || msg.includes(\"rate limit\") || msg.includes(\"quota\")) return 503;\n  return 502;\n})() }}",
+          "enableStreaming": false,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive Website Chat": {
+      "main": [
+        [
+          {
+            "node": "Validate Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Chat Input": {
+      "main": [
+        [
+          {
+            "node": "Check Input Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Input Valid": {
+      "main": [
+        [
+          {
+            "node": "Muda Movement AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Muda Movement AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond Chat Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Muda Movement AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Session Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Muda Movement AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "timezone": "Asia/Jakarta",
+    "executionTimeout": 60,
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "tags": [
+    {
+      "id": "45AzqOpPV4wVCS9R",
+      "name": "muda-movement"
+    },
+    {
+      "id": "gFCVezVk5Tzpe0Su",
+      "name": "chatbot"
+    },
+    {
+      "id": "HqFjkkawuFiOPztp",
+      "name": "crp"
+    }
+  ],
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "pinData": {}
+}

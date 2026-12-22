@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --muda-bg: #F7F9FB;
+    --muda-blue: #01ABEF;
+    --muda-sky: #4AA3E8;
+    --muda-navy: #091540;
+    --muda-green: #05CB8F;
+    --muda-yellow: #FFCC00;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F7F9FB;
+    color: #0F172A;
+  }
+}
+
+.font-serif-display {
+  font-family: 'DM Serif Display', Georgia, serif;
+}
+
+/* Tactile button style faithful to mudamovement.com screenshot */
+.btn-muda-primary {
+  background: linear-gradient(180deg, #56AEF0 0%, #3F9CE6 100%);
+  color: #FFFFFF;
+  border: 1px solid #358FD8;
+  box-shadow: 0 3px 0 0 #2B7DC1, 0 6px 16px -4px rgba(1, 171, 239, 0.35);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+}
+
+.btn-muda-primary:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 0 #2B7DC1, 0 10px 20px -4px rgba(1, 171, 239, 0.42);
+}
+
+.btn-muda-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 #2B7DC1;
+}
+
+.btn-muda-secondary {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #DCE3EC;
+  box-shadow: 0 3px 0 0 #E2E8F0, 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+}
+
+.btn-muda-secondary:hover {
+  background: #F8FAFC;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 0 #CBD5E1, 0 8px 16px -4px rgba(15, 23, 42, 0.1);
+}
+
+.btn-muda-secondary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 #CBD5E1;
+}
+
+.muda-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
